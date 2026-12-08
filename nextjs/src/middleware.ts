@@ -6,6 +6,13 @@ import { routing } from './i18n/routing';
 const intlMiddleware = createMiddleware(routing);
 
 export async function middleware(request: NextRequest) {
+    // API routes are never localized: the locale redirect rewrote every
+    // /api/* call to /en/api/* which then served HTML instead of JSON.
+    // They still get their Supabase session refresh below.
+    if (request.nextUrl.pathname.startsWith('/api')) {
+        return await updateSession(request);
+    }
+
     // Handle internationalization first
     const intlResponse = intlMiddleware(request);
     
