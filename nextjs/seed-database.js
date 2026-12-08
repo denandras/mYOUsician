@@ -4,8 +4,15 @@
 const { createClient } = require('@supabase/supabase-js');
 
 // Get variables from Next.js environment or .env
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://dknrbpdqeyfzbkmrkoiq.supabase.co';
-const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRrbnJicGRxZXlmemJrbXJrb2lxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MTQ3Mjg2MzAsImV4cCI6MjAzMDMwNDYzMH0.b0xCw-4d6PEYuuKGAgH4rW9ELh6ilR6ldcn_YZAIl20';
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+// A baked-in project/key fallback means this script can write sample rows into
+// whatever database it happens to point at (it used to default to a live project).
+if (process.env.NODE_ENV === 'production' || process.env.ALLOW_DB_SEED !== '1') {
+  console.error('Refusing to seed: set ALLOW_DB_SEED=1 to confirm this is a dev database.');
+  process.exit(1);
+}
 
 if (!supabaseUrl || !supabaseKey) {
   console.error('Missing Supabase credentials');

@@ -157,7 +157,7 @@ export async function GET(request: NextRequest) {
       
       if (testError) {
         console.error('Error in test query:', testError);
-        return NextResponse.json({ error: 'Database connection error', details: testError }, { status: 500 });
+        return NextResponse.json({ error: 'Database connection error' }, { status: 500 });
       }
       
       console.log('Test query successful, found genres:', testData?.length || 0);
@@ -171,7 +171,10 @@ export async function GET(request: NextRequest) {
     
     // Apply server-side filtering for name search
     if (nameSearch) {
-      query = query.or(`forename.ilike.%${nameSearch}%,surname.ilike.%${nameSearch}%`);
+      // Escape PostgREST filter syntax: a comma/paren in the term would otherwise
+      // inject extra OR clauses into the query.
+      const safe = nameSearch.replace(/[,()%*\\]/g, ' ');
+      query = query.or(`forename.ilike.%${safe}%,surname.ilike.%${safe}%`);
     }
     
     // Get all profiles that match the basic criteria
@@ -292,9 +295,21 @@ export async function GET(request: NextRequest) {
     }
     
     console.log(`Found ${filteredProfiles.length} musicians matching criteria`);
-    
+
+    // This route is PUBLIC. Contact details are not part of a directory listing:
+    // they are only shown to signed-in users (see /api/profile and the detail page).
+    const PUBLIC_HIDDEN = new Set([
+      'email', 'phone', 'phone_number', 'mobile', 'address', 'zip', 'postal_code',
+      'user_id', 'auth_id', 'password', 'password_hash', 'stripe_customer_id',
+    ]);
+    const publicProfiles = (filteredProfiles as Record<string, unknown>[]).map((p) => {
+      const copy: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(p)) if (!PUBLIC_HIDDEN.has(k.toLowerCase())) copy[k] = v;
+      return copy;
+    });
+
     // Return the filtered and sorted data
-    return NextResponse.json({ profiles: filteredProfiles });
+    return NextResponse.json({ profiles: publicProfiles });
   } catch (error) {
     console.error('Error in search API:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
